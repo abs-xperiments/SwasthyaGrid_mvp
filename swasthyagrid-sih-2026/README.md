@@ -42,17 +42,80 @@ It is an operational capacity intelligence and optimisation layer.
 
 ## Demo
 
-The primary demo scenario should show:
+The prototype runs entirely on a deterministic synthetic district — no ABDM, eHospital,
+Google, LLM or other external credentials are required.
 
-1. A district has 5 government hospitals.
-2. Hospital A appears to have 22 empty beds.
-3. The platform detects that only 9 are actually usable because of staffing, cleaning, equipment and isolation constraints.
-4. It predicts that 6 more beds will become available in the next 12 hours.
-5. A sudden emergency surge is simulated.
-6. The optimiser identifies the best ward/hospital allocation while protecting emergency and critical-care reserves.
-7. The district view identifies one hospital under pressure and another with compatible capacity.
-8. The operator reviews and confirms a recommendation.
-9. The action is written to the audit log.
+### The scenario
+
+Government District Headquarters Hospital, Ranipet — 500 beds, 417 occupied:
+
+| Measure | Value |
+|---|---|
+| Physically vacant beds | **83** |
+| Effective usable capacity | **61** |
+| **Capacity Shadow** | **22** |
+| Raw occupancy | 83.4% |
+| Effective occupancy | **87.2%** |
+
+The 22-bed shadow decomposes exactly: cleaning 8, staffing 6, oxygen 4, equipment 2,
+maintenance 2.
+
+**These numbers are derived, not stored.** The seed describes hospital state — bed
+states, nurse rosters, installed oxygen points, monitors — and the capacity engine
+computes 83/61/22 from it. `apps/api/tests/test_capacity_engine.py` asserts the exact
+figures, so the demo cannot silently drift from the specification.
+
+### Demo path
+
+1. **Overview** — 83 physically vacant, but only 61 usable.
+2. **Capacity Shadow** — open the 22-bed breakdown; every blocked bed names its blocker.
+3. **Capacity & Beds** — bed board shows beds marked *available* by the ward that are
+   still unusable, e.g. *"Ward is staffed for 85 of 90 beds (17/18 nurses at 1:5)"*.
+4. **Forecast** — projected demand, expected releases, and hours of headroom, with the
+   model's validation result shown rather than hidden.
+5. **Recommendations** — run the OR-Tools CP-SAT optimiser: **61 → 76 usable beds**,
+   shadow 22 → 7, with the binding constraints that stopped a larger plan and an
+   explicit statement of the 2 maintenance beds it cannot release.
+6. **Approve** — the action is applied to hospital state and effective capacity moves.
+7. **Audit Trail** — who decided what, with capacity before and after.
+8. **Surge Simulator** — +25% dengue surge; recommendations and bottlenecks change.
+9. **District Network** — one facility at CRITICAL pressure, another with compatible
+   spare capacity, raised as a *transfer review* for human decision.
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/), Node 20+, and a PostgreSQL database.
+
+```bash
+cp .env.example .env          # then set DATABASE_URL and JWT_SECRET
+cp apps/web/.env.example apps/web/.env.local
+
+make install                  # install API + web dependencies
+make demo                     # apply migrations and load the demo district
+
+make api                      # terminal 1 — API on :8000  (docs at /docs)
+make web                      # terminal 2 — web on :3000
+```
+
+Sign in at http://localhost:3000 with one of the demo operators (password
+`swasthya2026`):
+
+| Operator | Username | Can approve |
+|---|---|---|
+| Medical Superintendent | `msuper` | yes |
+| Bed Manager | `bedmanager` | yes |
+| District Health Officer | `districtops` | no |
+| Observer | `viewer` | no |
+
+Useful commands:
+
+```bash
+make test    # backend test suite
+make lint    # ruff + eslint
+make seed    # reset the demo dataset to its known starting state
+```
+
+To reset mid-demo, sign in as `msuper` and `POST /api/v1/demo/reset`, or run `make seed`.
 
 ## Architecture
 
@@ -138,4 +201,14 @@ Use:
 
 ## Repository status
 
-This repository is intentionally designed as the **foundation for Claude Code/Cowork development**. See `CLAUDE.md` for the build contract and `docs/` for the complete product specification.
+Working prototype. `apps/api` (FastAPI + SQLAlchemy + Alembic + OR-Tools + scikit-learn)
+and `apps/web` (Next.js + TypeScript + Tailwind + Recharts) implement the full vertical
+slice: database and migrations, deterministic synthetic data, effective capacity engine,
+Capacity Shadow, forecasting, constraint optimisation, human approval, audit trail,
+surge simulation and the district network view.
+
+See `CLAUDE.md` for the engineering contract, `journal.md` for the decisions behind the
+build, and `docs/` for the product specification.
+
+**Not yet built:** CSV import (Mode B, specified in `docs/18`), Playwright end-to-end
+tests, and Railway deployment.
