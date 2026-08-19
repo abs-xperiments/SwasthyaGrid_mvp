@@ -199,6 +199,32 @@ Use:
 - HTTPS
 - synthetic data for the public demo
 
+## Deploying
+
+The web app and the API are separate services. **Netlify can host the Next.js app but
+cannot run the Python API**, so the API needs its own host — the repository includes a
+blueprint for Render.
+
+| Service | Host | Config |
+|---|---|---|
+| Web (Next.js) | Netlify | `netlify.toml` |
+| API (FastAPI) | Render | `render.yaml` |
+| Database | Neon PostgreSQL | `DATABASE_URL` |
+
+Deploy the API first, because the web build bakes the API URL in.
+
+1. **API** — on Render, create a Blueprint from this repository. It reads `render.yaml`
+   and prompts for `DATABASE_URL`, `JWT_SECRET` and `CORS_ORIGINS`. `AUTO_INIT_DEMO=true`
+   makes the service apply migrations and seed the demo district on first boot, so no
+   shell access is needed. Confirm `https://<api-host>/api/v1/ready` reports `seeded: true`.
+2. **Web** — on Netlify, import the repository. `netlify.toml` sets the base directory and
+   build command. Add one environment variable before deploying:
+   `NEXT_PUBLIC_API_BASE = https://<api-host>/api/v1`.
+3. **CORS** — set `CORS_ORIGINS` on the API to the Netlify URL, then redeploy the API.
+
+`NEXT_PUBLIC_*` values are baked in at build time, so changing the API URL requires a new
+Netlify deploy, not just a restart.
+
 ## Repository status
 
 Working prototype. `apps/api` (FastAPI + SQLAlchemy + Alembic + OR-Tools + scikit-learn)

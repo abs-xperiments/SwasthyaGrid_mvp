@@ -1,0 +1,21 @@
+# Runtime dependencies for hosted deployment (Render, Fly, Docker).
+# Generated from pyproject.toml, which is the source of truth; every version is
+# pinned exactly. Deliberately hash-free and platform-independent: uv's lockfile
+# resolves per-platform, and macOS-resolved hashes fail on a Linux build host.
+# Local development uses `uv sync` against uv.lock instead.
+
+alembic==1.14.0
+bcrypt==4.0.1
+fastapi==0.115.6
+numpy==2.2.1
+ortools==9.11.4210
+passlib[bcrypt]==1.7.4
+psycopg[binary]==3.2.3
+pydantic-settings==2.7.0
+pydantic==2.10.4
+pyjwt==2.10.1
+python-dotenv==1.0.1
+python-multipart==0.0.20
+scikit-learn==1.6.0
+sqlalchemy==2.0.36
+uvicorn[standard]==0.34.0

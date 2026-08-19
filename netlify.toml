@@ -1,0 +1,17 @@
+# Netlify hosts the SwasthyaGrid web app only.
+# The FastAPI backend must be deployed separately (see render.yaml) and its URL
+# set as NEXT_PUBLIC_API_BASE in Netlify's environment variables.
+#
+# NEXT_PUBLIC_* values are baked in at build time, so changing that variable
+# requires a fresh deploy, not just a restart.
+
+[build]
+  base = "swasthyagrid-sih-2026/apps/web"
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

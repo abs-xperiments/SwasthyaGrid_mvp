@@ -1,0 +1,28 @@
+# Blueprint for the SwasthyaGrid API (the web app is hosted on Netlify).
+#
+# DATABASE_URL and JWT_SECRET are marked sync:false so Render prompts for them
+# rather than storing secrets in this file, which lives in a public repository.
+services:
+  - type: web
+    name: swasthyagrid-api
+    runtime: python
+    plan: free
+    rootDir: swasthyagrid-sih-2026/apps/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.13"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEMO_MODE
+        value: "true"
+      # Applies migrations and seeds the demo district on first boot, so no
+      # shell access is needed. Skipped automatically once data exists.
+      - key: AUTO_INIT_DEMO
+        value: "true"

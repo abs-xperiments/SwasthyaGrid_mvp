@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,8 +17,53 @@ from app.routers import audit, auth, capacity, district, forecast, health, optim
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s | %(message)s")
 
 settings = get_settings()
+logger = logging.getLogger("swasthyagrid")
+
+API_DIR = Path(__file__).resolve().parents[1]
+
+
+def _initialise_demo() -> None:
+    """Apply migrations and seed the demo district if the database is empty.
+
+    Idempotent: migrations are a no-op once applied, and seeding is skipped when
+    any hospital already exists, so a restart never wipes a running demo.
+    """
+    from sqlalchemy import func, select
+
+    from alembic import command
+    from alembic.config import Config
+    from app.db import session_scope
+    from app.models import Hospital
+    from app.seed.generator import seed_district
+
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(API_DIR / "alembic"))
+    logger.info("AUTO_INIT_DEMO: applying migrations")
+    command.upgrade(cfg, "head")
+
+    with session_scope() as db:
+        if db.scalar(select(func.count()).select_from(Hospital)):
+            logger.info("AUTO_INIT_DEMO: database already seeded, leaving it alone")
+            return
+        logger.info("AUTO_INIT_DEMO: seeding demo district")
+        counts = seed_district(db)
+        logger.info("AUTO_INIT_DEMO: seeded %s", counts)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.auto_init_demo:
+        try:
+            _initialise_demo()
+        except Exception:
+            # A failed init must not stop the API from serving; /ready reports
+            # the database state so the problem is visible rather than silent.
+            logger.exception("AUTO_INIT_DEMO failed; API will start anyway")
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="SwasthyaGrid API",
     version="0.1.0",
     description=(

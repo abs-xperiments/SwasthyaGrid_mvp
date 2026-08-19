@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     # external integrations. It is the only supported mode for the SIH prototype.
     demo_mode: bool = True
 
+    # On a hosted deployment there is often no shell to run migrations from.
+    # With this on, the API applies migrations at startup and seeds the demo
+    # district only if the database is empty. Off by default so it can never
+    # surprise a local developer.
+    auto_init_demo: bool = False
+
     @field_validator("database_url")
     @classmethod
     def _normalise_driver(cls, v: str) -> str:
